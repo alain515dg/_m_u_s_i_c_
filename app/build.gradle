@@ -72,6 +72,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Lets the test build install next to the official app.
+            applicationIdSuffix ".music"
+        }
         release {
             minifyEnabled true
             zipAlignEnabled true
