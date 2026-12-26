@@ -25,7 +25,6 @@ import uk.akane.libphonograph.reader.Reader
 import uk.akane.libphonograph.reader.ReaderConfiguration
 import uk.akane.libphonograph.reader.ReaderResult
 import yos.music.player.AppGson
-import yos.music.player.code.MediaController
 import yos.music.player.data.NormalSaver
 import yos.music.player.data.SongListSaver
 
@@ -476,16 +475,6 @@ object MusicLibrary {
             }.let {
                 folders = it
             }
-
-            val playList = PlayListV1(
-                playingMusicUris = MediaController.playingMusicList.value.orEmpty().mapNotNull { it.uri?.toString() },
-                nextInQueueMusicUris = MediaController.nextInQueueMusicList.value.mapNotNull { it.uri?.toString() },
-                historyMusicUris = MediaController.historyMusicList.value.mapNotNull { it.uri?.toString() },
-                musicPlayingUri = MediaController.musicPlaying.value?.uri?.toString(),
-                shuffleModeEnabled = MediaController.queueShuffleEnabled.value,
-            )
-            // Same writer as saveQueueState, so a queue save queued earlier can't land after this.
-            MediaController.persist { updatePlayList(playList) }
 
             result
         }
