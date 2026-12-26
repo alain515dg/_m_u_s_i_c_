@@ -200,17 +200,18 @@ object MediaController {
                 playStatusData.repeatMode,
                 play
             )
+            if (incomplete) {
+                // Some stored songs are unavailable: keep them on disk until the queue changes.
+                // Queued before other saves are allowed again, so none can slip in first.
+                val restored = captureQueue()
+                persist { queueWriteGate.hold(restored()) }
+            }
         } finally {
             restoringQueue = false
         }
 
-        if (incomplete) {
-            // Some stored songs are unavailable: keep them on disk until the queue changes.
-            val restored = captureQueue()
-            persist { queueWriteGate.hold(restored()) }
-        } else {
-            saveQueueState()
-        }
+        // A no-op on disk when the queue is being held.
+        saveQueueState()
     }
 
     fun onServiceRunning() {
