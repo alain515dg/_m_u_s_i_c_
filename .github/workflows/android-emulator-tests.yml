@@ -1,0 +1,77 @@
+name: Android Emulator Tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'app/**'
+      - 'baselineprofile/**'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle/**'
+      - 'gradlew'
+      - '.github/workflows/android-emulator-tests.yml'
+
+concurrency:
+  group: android-emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  instrumented-tests:
+    name: Instrumented tests (Android 14 / ARM64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare test output directory
+        run: mkdir -p artifacts
+
+      - name: Run tests on Android 14 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: arm64-v8a
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: >-
+            -no-window
+            -no-audio
+            -no-boot-anim
+            -camera-back none
+            -camera-front none
+          script: |
+            set +e
+            ./gradlew --no-daemon connectedDebugAndroidTest
+            test_status=$?
+            adb logcat -d -v threadtime > artifacts/emulator-logcat.txt
+            adb shell getprop > artifacts/emulator-properties.txt
+            exit $test_status
+
+      - name: Upload instrumented test reports and emulator logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-14-emulator-results
+          path: |
+            artifacts/
+            **/build/reports/androidTests/
+            **/build/outputs/androidTest-results/
+          if-no-files-found: warn
+          retention-days: 14
