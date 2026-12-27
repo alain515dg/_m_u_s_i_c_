@@ -32,10 +32,12 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.SizeTransform
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -802,12 +804,19 @@ fun NowPlaying(
                                                 },
                                             horizontalArrangement = Arrangement.End
                                         ) {
-                                            YosWrapper {
-                                                TranslationButton(
-                                                    translationLambda = { translation.value },
-                                                    enabled = translationButtonEnabled.value,
-                                                    onClick = onTranslationClick
-                                                )
+                                            // Even when fully transparent the button takes the taps of
+                                            // whatever is under it, so only compose it while visible.
+                                            val translationShown = remember {
+                                                derivedStateOf { alphaAnim.value != 0f }
+                                            }
+                                            if (translationShown.value) {
+                                                YosWrapper {
+                                                    TranslationButton(
+                                                        translationLambda = { translation.value },
+                                                        enabled = translationButtonEnabled.value,
+                                                        onClick = onTranslationClick
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -1007,7 +1016,8 @@ private fun NowPlayingTitleRow(
     AnimatedContent(
         targetState = music(),
         transitionSpec = {
-            fadeIn() togetherWith fadeOut()
+            // No clipping, so the overflow button keeps its full touch area.
+            fadeIn() togetherWith fadeOut() using SizeTransform(clip = false)
         }, modifier = Modifier.padding(horizontal = 32.dp)
     ) {
         Row(
@@ -2181,8 +2191,11 @@ private fun ActionButtonsRow(
         // changed the visible orientation but not the layout hitbox,
         // shifting the tap target to the right of the icon. Both the
         // drawable and hitbox are now horizontal and aligned.
+        // The layout keeps the icon size; only the touch area grows to 48dp.
+        Box(modifier = Modifier.size(dp), contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier
+                .requiredSize(48.dp)
                 .clickable(
                     onClick = {
                         // Snapshot the currently-playing song at open time
@@ -2192,8 +2205,7 @@ private fun ActionButtonsRow(
                         overflowSheetOpen.value = true
                     },
                     indication = null,
-                    interactionSource = remember { MutableInteractionSource() })
-                .size(dp),
+                    interactionSource = remember { MutableInteractionSource() }),
             contentAlignment = Alignment.Center
         ) {
             AnimatedContent(
@@ -2225,6 +2237,7 @@ private fun ActionButtonsRow(
                     )
                 }
             }
+        }
         }
     }
 }
