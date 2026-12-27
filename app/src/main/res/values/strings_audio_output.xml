@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="output_panel_devices">Connected outputs</string>
+    <string name="output_panel_this_phone">This phone</string>
+    <string name="output_panel_active">In use</string>
+    <string name="output_panel_unknown_active">This Android version does not report which output is in use.</string>
+    <string name="output_panel_volume">Media volume</string>
+    <string name="output_panel_volume_fixed">The volume of this output is controlled on the device itself.</string>
+    <string name="output_panel_change">Change output</string>
+    <string name="output_panel_close">Close</string>
+</resources>

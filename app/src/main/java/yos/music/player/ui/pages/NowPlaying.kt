@@ -2590,6 +2590,16 @@ fun RowScope.AirPlay() {
     val outputPicker = remember(context) { SystemMediaControlResolver(context) }
     val bluetoothAudioConnected = rememberBluetoothAudioConnected()
     val label = stringResource(R.string.now_playing_audio_output)
+    val showOutputPanel = remember { mutableStateOf(false) }
+    if (showOutputPanel.value) {
+        yos.music.player.ui.widgets.audio.AudioOutputPanel(
+            onDismiss = { showOutputPanel.value = false },
+            onChangeOutput = {
+                showOutputPanel.value = false
+                outputPicker.intentSystemMediaDialog()
+            },
+        )
+    }
 
     Box(
         modifier = Modifier
@@ -2597,7 +2607,7 @@ fun RowScope.AirPlay() {
             .navigationBarsHeight(48.dp)
             .weight(1f)
             .clickable(
-                onClick = { outputPicker.intentSystemMediaDialog() },
+                onClick = { showOutputPanel.value = true },
                 role = Role.Button,
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() })
