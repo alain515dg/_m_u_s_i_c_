@@ -143,7 +143,9 @@ object MediaController {
                 runCatching {
                     mediaControl = controllerFuture.get()
                     CoroutineScope(Dispatchers.IO).launch {
-                        restoreSavedQueueState(play = false)
+                        // An unreadable stored queue must not crash the app or be overwritten.
+                        runCatching { restoreSavedQueueState(play = false) }
+                            .onFailure { Log.e("FlamingoPersist", "Queue restore failed", it) }
                     }
                 }.onFailure {
                     controllerInitializationStarted = false
@@ -184,16 +186,32 @@ object MediaController {
             ?: playListData.historyMusicList
             ?: emptyList()
 
-        restoreQueueState(
-            restoredMusic,
-            restoredPlayingMusicList,
-            restoredNextInQueueMusicList,
-            restoredHistoryMusicList,
-            playStatusData.position,
-            playListData.shuffleModeEnabled || playStatusData.shuffleModeEnabled,
-            playStatusData.repeatMode,
-            play
-        )
+        val incomplete = QueueWriteGate.isIncomplete(playListData, songsByUri.keys)
+
+        restoringQueue = true
+        try {
+            restoreQueueState(
+                restoredMusic,
+                restoredPlayingMusicList,
+                restoredNextInQueueMusicList,
+                restoredHistoryMusicList,
+                playStatusData.position,
+                playListData.shuffleModeEnabled || playStatusData.shuffleModeEnabled,
+                playStatusData.repeatMode,
+                play
+            )
+            if (incomplete) {
+                // Some stored songs are unavailable: keep them on disk until the queue changes.
+                // Queued before other saves are allowed again, so none can slip in first.
+                val restored = captureQueue()
+                persist { queueWriteGate.hold(restored()) }
+            }
+        } finally {
+            restoringQueue = false
+        }
+
+        // A no-op on disk when the queue is being held.
+        saveQueueState()
     }
 
     fun onServiceRunning() {
@@ -933,24 +951,39 @@ object MediaController {
         }
     }
 
-    fun saveQueueState() {
-        // Snapshot the immutable lists now; mapping thousands of URIs and the Gson
-        // write used to run on the main thread after every play/pause and skip.
+    @Volatile
+    private var restoringQueue = false
+
+    private val queueWriteGate = QueueWriteGate()
+
+    // Snapshot the immutable lists now; mapping thousands of URIs and the Gson
+    // write used to run on the main thread after every play/pause and skip.
+    private fun captureQueue(): () -> PlayListV1 {
         val playing = playingMusicList.value.orEmpty()
         val nextInQueue = nextInQueueMusicList.value
         val history = historyMusicList.value
         val playingUri = musicPlaying.value?.uri?.toString()
         val shuffleEnabled = queueShuffleEnabled.value
-        persist {
-            MusicLibrary.updatePlayList(
-                PlayListV1(
-                    playingMusicUris = playing.mapNotNull { it.uri?.toString() },
-                    nextInQueueMusicUris = nextInQueue.mapNotNull { it.uri?.toString() },
-                    historyMusicUris = history.mapNotNull { it.uri?.toString() },
-                    musicPlayingUri = playingUri,
-                    shuffleModeEnabled = shuffleEnabled,
-                )
+        return {
+            PlayListV1(
+                playingMusicUris = playing.mapNotNull { it.uri?.toString() },
+                nextInQueueMusicUris = nextInQueue.mapNotNull { it.uri?.toString() },
+                historyMusicUris = history.mapNotNull { it.uri?.toString() },
+                musicPlayingUri = playingUri,
+                shuffleModeEnabled = shuffleEnabled,
             )
+        }
+    }
+
+    fun saveQueueState() {
+        // Without a current song the lists were never loaded; writing them would erase the stored queue.
+        if (restoringQueue || musicPlaying.value == null) return
+        val capture = captureQueue()
+        persist {
+            val snapshot = capture()
+            if (queueWriteGate.admit(snapshot)) {
+                MusicLibrary.updatePlayList(snapshot)
+            }
         }
     }
 
