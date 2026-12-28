@@ -45,6 +45,14 @@ object ListenHistoryManager
         isLoaded.value = true
     }
 
+    suspend fun importFromBackup(songs: List<YosMediaItem>)
+    {
+        loadHistory()
+        val merged = (recentlyPlayedSongs.value + songs).distinctBy { it.uri }.take(MAX_HISTORY_SIZE)
+        recentlyPlayedSongs.value = merged
+        MediaController.persist { persistHistory(merged) }
+    }
+
     fun recordPlay(song: YosMediaItem)
     {
         if (!SettingsLibrary.ListenHistory) {return}

@@ -169,6 +169,25 @@ object PlayListLibrary {
         }
     }
 
+    /** Adds backed-up playlists without dropping anything that exists now. */
+    fun importFromBackup(lists: List<PlayList>) {
+        val merged = playList.toMutableList()
+        for (backup in lists) {
+            val index = merged.indexOfFirst { it.listID == backup.listID }
+            if (index < 0) {
+                merged.add(backup)
+            } else {
+                val current = merged[index]
+                val extra = current.songDataList.filterNot { it in backup.songDataList }
+                merged[index] = backup.copy(
+                    songDataList = backup.songDataList + extra,
+                    coverUri = current.coverUri ?: backup.coverUri,
+                )
+            }
+        }
+        playList = merged
+    }
+
     fun create(name: String) {
         if (!playList.any { it.name == name }) {
             playList = playList + PlayList(UUID.randomUUID().toString(), name, listOf())
