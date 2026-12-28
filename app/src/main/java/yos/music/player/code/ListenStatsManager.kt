@@ -7,6 +7,8 @@ import com.google.gson.GsonBuilder
 import com.google.gson.reflect.TypeToken
 import com.tencent.mmkv.MMKV
 import java.util.EnumMap
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import yos.music.player.data.libraries.ListenStatsEvent
 import yos.music.player.data.libraries.ListenStatsLibrary
 import yos.music.player.data.libraries.StatsLibraryIndex
@@ -46,7 +48,12 @@ object ListenStatsManager
     /** Observable twin of eventsLoaded, for UI that should wait for the first load. */
     val isLoaded = mutableStateOf(false)
 
-    suspend fun loadEvents()
+    private val loadMutex = Mutex()
+
+    // The service and the screen both load at startup; one at a time.
+    suspend fun loadEvents() = loadMutex.withLock { loadEventsLocked() }
+
+    private suspend fun loadEventsLocked()
     {
         if (eventsLoaded) {return}
         // Read through the writer's queue: a commit queued just before must land first,

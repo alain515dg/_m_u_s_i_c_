@@ -1350,6 +1350,11 @@ class YosPlaybackService : MediaSessionService() {
     @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
+        // Playback can start without the UI; saving before loading would overwrite the stored data.
+        CoroutineScope(Dispatchers.IO).launch {
+            ListenStatsManager.loadEvents()
+            ListenHistoryManager.loadHistory()
+        }
         val audioAttributes: AudioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
