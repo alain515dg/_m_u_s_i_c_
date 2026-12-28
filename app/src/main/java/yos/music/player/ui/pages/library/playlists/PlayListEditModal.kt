@@ -1,5 +1,6 @@
 package yos.music.player.ui.pages.library.playlists
 
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -192,7 +193,16 @@ fun PlayListEditModal(
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri: Uri? ->
-        if (uri != null) coverUri = uri.toString()
+        if (uri != null) {
+            // Keep read access after the process dies; without it the cover disappears.
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+            coverUri = uri.toString()
+        }
     }
 
     val commit: () -> Unit = {
