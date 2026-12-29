@@ -1,6 +1,8 @@
 package yos.music.player.code
 
 import androidx.compose.runtime.Stable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import androidx.compose.runtime.mutableStateOf
 import com.google.gson.reflect.TypeToken
 import com.tencent.mmkv.MMKV
@@ -29,7 +31,11 @@ object ListenHistoryManager
     /** Observable twin of historyLoaded, for UI that should wait for the first load. */
     val isLoaded = mutableStateOf(false)
 
-    suspend fun loadHistory()
+    private val loadMutex = Mutex()
+
+    suspend fun loadHistory() = loadMutex.withLock { loadHistoryLocked() }
+
+    private suspend fun loadHistoryLocked()
     {
         if (historyLoaded) {return}
         // Read through the writer's queue so a play recorded just before lands first.

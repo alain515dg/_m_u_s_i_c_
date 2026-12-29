@@ -227,7 +227,8 @@ object FavPlayListLibrary {
     }
 
     fun removeMusic(music: YosMediaItem) {
-        favPlayList -= music
+        // By URI, like isFavorite: the stored copy may carry older tags.
+        favPlayList = favPlayList.filterNot { it.uri == music.uri }
     }
 
     /** Same result as [addMusic] for each song in order, with a single write. */
@@ -242,9 +243,8 @@ object FavPlayListLibrary {
     /** Same result as [removeMusic] for each song in order, with a single write. */
     fun removeMusics(musics: List<YosMediaItem>) {
         if (musics.isEmpty()) return
-        favPlayList = favPlayList.toMutableList().also { list ->
-            musics.forEach { list.remove(it) }
-        }
+        val removed = musics.mapTo(HashSet()) { it.uri }
+        favPlayList = favPlayList.filterNot { it.uri in removed }
     }
 
     fun isFavorite(music: YosMediaItem): Boolean = favPlayList.any { it.uri == music.uri }
