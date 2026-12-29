@@ -1,5 +1,6 @@
 package yos.music.player.ui.pages.settings
 
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,7 +32,7 @@ fun BackupSection() {
         scope.launch(Dispatchers.IO) {
             val saved = runCatching {
                 val bytes = BackupManager.export().toByteArray()
-                context.contentResolver.openOutputStream(destination)?.use { it.write(bytes) }
+                context.contentResolver.openOutputStream(destination, "wt")?.use { it.write(bytes) }
                     ?: error("openOutputStream returned null")
             }.isSuccess
             withContext(Dispatchers.Main) {
@@ -49,7 +50,11 @@ fun BackupSection() {
                 val text = context.contentResolver.openInputStream(source)
                     ?.bufferedReader()?.use { it.readText() }
                     ?: error("openInputStream returned null")
-                BackupManager.restore(text)
+                BackupManager.restore(text) { cover ->
+                    runCatching {
+                        context.contentResolver.openInputStream(Uri.parse(cover))?.use { true } ?: false
+                    }.getOrDefault(false)
+                }
             }.getOrDefault(false)
             withContext(Dispatchers.Main) {
                 toast(if (restored) R.string.settings_backup_import_done else R.string.settings_backup_import_failed)

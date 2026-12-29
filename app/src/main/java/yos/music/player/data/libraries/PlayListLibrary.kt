@@ -173,13 +173,16 @@ object PlayListLibrary {
     fun importFromBackup(lists: List<PlayList>) {
         val merged = playList.toMutableList()
         for (backup in lists) {
-            val index = merged.indexOfFirst { it.listID == backup.listID }
+            var index = merged.indexOfFirst { it.listID == backup.listID }
+            // A playlist recreated by hand has a new ID but the same name.
+            if (index < 0) index = merged.indexOfFirst { it.name == backup.name }
             if (index < 0) {
                 merged.add(backup)
             } else {
                 val current = merged[index]
                 val extra = current.songDataList.filterNot { it in backup.songDataList }
                 merged[index] = backup.copy(
+                    listID = current.listID,
                     songDataList = backup.songDataList + extra,
                     coverUri = current.coverUri ?: backup.coverUri,
                 )

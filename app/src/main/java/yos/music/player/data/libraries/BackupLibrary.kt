@@ -3,6 +3,7 @@ package yos.music.player.data.libraries
 import android.net.Uri
 import androidx.annotation.Keep
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import yos.music.player.AppGson
 import yos.music.player.code.ListenHistoryManager
@@ -94,7 +95,7 @@ object BackupManager {
 
     /** Returns false, without changing anything, when the text is not a backup. */
     @Suppress("SENSELESS_COMPARISON")
-    suspend fun restore(json: String): Boolean {
+    suspend fun restore(json: String, canRead: (String) -> Boolean): Boolean {
         val data = runCatching { AppGson.instance.fromJson(json, BackupData::class.java) }
             .getOrNull() ?: return false
         if (data.format != FORMAT || data.version != VERSION) return false
@@ -117,21 +118,30 @@ object BackupManager {
 
         val playlists = data.playlists.orEmpty()
             .filter { it != null && it.listID != null && it.name != null && it.songDataList != null }
-            .map { list -> list.copy(songDataList = list.songDataList.map { uri(it) }) }
+            .map { list ->
+                list.copy(
+                    songDataList = list.songDataList.map { uri(it) },
+                    // A reinstall loses access to picked images; fall back to the automatic cover.
+                    coverUri = list.coverUri?.takeIf(canRead),
+                )
+            }
 
-        withContext(Dispatchers.Main) {
-            PlayListLibrary.importFromBackup(playlists)
-            FavPlayListLibrary.addMusics(data.favorites.orEmpty().map { song(it) })
-            MusicLibrary.importHidden(
-                data.hiddenSongs.orEmpty().map { song(it) },
-                data.hiddenFolders.orEmpty(),
-            )
-            data.followedArtists.orEmpty().forEach { SettingsLibrary.followArtist(it) }
-            data.settings?.let { apply(it) }
+        // Leaving the screen must not stop a restore halfway.
+        withContext(NonCancellable) {
+            withContext(Dispatchers.Main) {
+                PlayListLibrary.importFromBackup(playlists)
+                FavPlayListLibrary.addMusics(data.favorites.orEmpty().filterNotNull().map { song(it) })
+                MusicLibrary.importHidden(
+                    data.hiddenSongs.orEmpty().filterNotNull().map { song(it) },
+                    data.hiddenFolders.orEmpty().filterNotNull(),
+                )
+                data.followedArtists.orEmpty().filterNotNull().forEach { SettingsLibrary.followArtist(it) }
+                data.settings?.let { apply(it) }
+            }
+            ListenHistoryManager.importFromBackup(data.history.orEmpty().filterNotNull().map { song(it) })
+            ListenStatsManager.loadEvents()
+            data.statsJson?.let { ListenStatsManager.importEventsFromJson(it, false) }
         }
-        ListenHistoryManager.importFromBackup(data.history.orEmpty().map { song(it) })
-        ListenStatsManager.loadEvents()
-        data.statsJson?.let { ListenStatsManager.importEventsFromJson(it, false) }
         return true
     }
 
