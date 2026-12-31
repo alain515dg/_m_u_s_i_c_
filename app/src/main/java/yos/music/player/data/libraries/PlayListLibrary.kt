@@ -169,6 +169,28 @@ object PlayListLibrary {
         }
     }
 
+    /** Adds backed-up playlists without dropping anything that exists now. */
+    fun importFromBackup(lists: List<PlayList>) {
+        val merged = playList.toMutableList()
+        for (backup in lists) {
+            var index = merged.indexOfFirst { it.listID == backup.listID }
+            // A playlist recreated by hand has a new ID but the same name.
+            if (index < 0) index = merged.indexOfFirst { it.name == backup.name }
+            if (index < 0) {
+                merged.add(backup)
+            } else {
+                val current = merged[index]
+                val extra = current.songDataList.filterNot { it in backup.songDataList }
+                merged[index] = backup.copy(
+                    listID = current.listID,
+                    songDataList = backup.songDataList + extra,
+                    coverUri = current.coverUri ?: backup.coverUri,
+                )
+            }
+        }
+        playList = merged
+    }
+
     fun create(name: String) {
         if (!playList.any { it.name == name }) {
             playList = playList + PlayList(UUID.randomUUID().toString(), name, listOf())
@@ -205,7 +227,8 @@ object FavPlayListLibrary {
     }
 
     fun removeMusic(music: YosMediaItem) {
-        favPlayList -= music
+        // By URI, like isFavorite: the stored copy may carry older tags.
+        favPlayList = favPlayList.filterNot { it.uri == music.uri }
     }
 
     /** Same result as [addMusic] for each song in order, with a single write. */
@@ -220,9 +243,8 @@ object FavPlayListLibrary {
     /** Same result as [removeMusic] for each song in order, with a single write. */
     fun removeMusics(musics: List<YosMediaItem>) {
         if (musics.isEmpty()) return
-        favPlayList = favPlayList.toMutableList().also { list ->
-            musics.forEach { list.remove(it) }
-        }
+        val removed = musics.mapTo(HashSet()) { it.uri }
+        favPlayList = favPlayList.filterNot { it.uri in removed }
     }
 
     fun isFavorite(music: YosMediaItem): Boolean = favPlayList.any { it.uri == music.uri }

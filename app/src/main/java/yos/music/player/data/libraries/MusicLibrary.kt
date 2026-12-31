@@ -364,6 +364,15 @@ object MusicLibrary {
         }
     }
 
+    /** Adds backed-up hidden songs and folders to the current ones. */
+    fun importHidden(songs: List<YosMediaItem>, folderPaths: List<String>) {
+        val hiddenUris = hideSongs.mapNotNull { it.uri }.toSet()
+        hideSongs = hideSongs + songs.filter { it.uri !in hiddenUris }
+        val known = hideFolders.toSet()
+        hideFoldersSaver = hideFoldersSaver +
+            folderPaths.distinct().filter { it !in known }.map { YosStringWrapper(it) }
+    }
+
     fun hideFolder(folder: Folder) {
         updateFolderVisibility(folder, hide = true)
     }
