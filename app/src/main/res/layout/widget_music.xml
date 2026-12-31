@@ -67,21 +67,37 @@
             android:textColor="#B3FFFFFF"
             android:textSize="12sp" />
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/widget_previous"
+            android:layout_width="32dp"
+            android:layout_height="44dp"
+            android:background="@drawable/widget_circle"
+            android:contentDescription="@string/widget_previous"
+            android:scaleType="center"
+            android:src="@drawable/ic_widget_previous" />
+
         <FrameLayout
             android:id="@+id/widget_play_area"
-            android:layout_width="wrap_content"
-            android:layout_height="44dp">
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:paddingLeft="4dp"
+            android:paddingRight="4dp">
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="32dp"
                 android:layout_gravity="center_vertical"
                 android:background="@drawable/widget_pill"
                 android:gravity="center"
-                android:minWidth="88dp"
                 android:orientation="horizontal"
-                android:paddingLeft="12dp"
-                android:paddingRight="14dp">
+                android:paddingLeft="6dp"
+                android:paddingRight="6dp">
 
                 <ImageView
                     android:id="@+id/widget_play_icon"
@@ -94,7 +110,8 @@
                     android:id="@+id/widget_play_label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginLeft="6dp"
+                    android:layout_marginLeft="4dp"
+                    android:ellipsize="end"
                     android:maxLines="1"
                     android:text="@string/widget_play"
                     android:textColor="#FFFFFFFF"
@@ -102,5 +119,15 @@
                     android:textStyle="bold" />
             </LinearLayout>
         </FrameLayout>
+
+        <ImageView
+            android:id="@+id/widget_next"
+            android:layout_width="32dp"
+            android:layout_height="44dp"
+            android:background="@drawable/widget_circle"
+            android:contentDescription="@string/widget_next"
+            android:scaleType="center"
+            android:src="@drawable/ic_widget_next" />
+        </LinearLayout>
     </LinearLayout>
 </FrameLayout>

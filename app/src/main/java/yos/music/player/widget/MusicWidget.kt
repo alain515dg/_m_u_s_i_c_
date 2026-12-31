@@ -25,6 +25,8 @@ import yos.music.player.data.libraries.MusicLibrary
 import java.util.concurrent.Executors
 
 private const val ACTION_PLAY_PAUSE = "yos.music.player.widget.PLAY_PAUSE"
+private const val ACTION_PREVIOUS = "yos.music.player.widget.PREVIOUS"
+private const val ACTION_NEXT = "yos.music.player.widget.NEXT"
 private const val ART_SIZE = 256
 private val IDLE_COLOR = Color.rgb(0xE6, 0x1E, 0x45)
 
@@ -129,14 +131,20 @@ object MusicWidget {
             Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val playPause = PendingIntent.getBroadcast(
-            context,
-            2,
-            Intent(context, WidgetControlReceiver::class.java).setAction(ACTION_PLAY_PAUSE),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+        fun control(action: String) = if (content.live) {
+            PendingIntent.getBroadcast(
+                context,
+                2,
+                Intent(context, WidgetControlReceiver::class.java).setAction(action),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+        } else {
+            openApp
+        }
         views.setOnClickPendingIntent(R.id.widget_root, openApp)
-        views.setOnClickPendingIntent(R.id.widget_play_area, if (content.live) playPause else openApp)
+        views.setOnClickPendingIntent(R.id.widget_previous, control(ACTION_PREVIOUS))
+        views.setOnClickPendingIntent(R.id.widget_play_area, control(ACTION_PLAY_PAUSE))
+        views.setOnClickPendingIntent(R.id.widget_next, control(ACTION_NEXT))
         ids.forEach { manager.updateAppWidget(it, views) }
     }
 
@@ -205,18 +213,22 @@ class MusicWidgetProvider : AppWidgetProvider() {
 
 class WidgetControlReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != ACTION_PLAY_PAUSE) return
         val player = MediaController.mediaSession?.player
         if (player == null || player.mediaItemCount == 0) {
             // The process was restarted: redraw so the next tap opens the app.
             MusicWidget.showIdle(context)
             return
         }
-        if (player.playWhenReady && player.playbackState != Player.STATE_ENDED) {
-            player.pause()
-        } else {
-            if (player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition()
-            player.play()
+        when (intent.action) {
+            ACTION_PREVIOUS -> player.seekToPrevious()
+            ACTION_NEXT -> player.seekToNext()
+            ACTION_PLAY_PAUSE ->
+                if (player.playWhenReady && player.playbackState != Player.STATE_ENDED) {
+                    player.pause()
+                } else {
+                    if (player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition()
+                    player.play()
+                }
         }
     }
 }
