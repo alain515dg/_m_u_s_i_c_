@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_wine_top">#4A1F1B</color>
+    <color name="widget_wine_bottom">#341210</color>
+    <color name="widget_white">#FFFFFFFF</color>
+    <color name="widget_text_secondary">#C0FFFFFF</color>
+</resources>
