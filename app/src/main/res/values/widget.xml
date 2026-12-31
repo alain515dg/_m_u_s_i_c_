@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_background">#FFFFFFFF</color>
+    <color name="widget_text">#FF000000</color>
+    <color name="widget_text_secondary">#99000000</color>
+    <string name="widget_name">Now playing</string>
+    <string name="widget_not_playing">Not playing</string>
+    <string name="widget_play_pause">Play or pause</string>
+    <string name="widget_next">Next song</string>
+</resources>
