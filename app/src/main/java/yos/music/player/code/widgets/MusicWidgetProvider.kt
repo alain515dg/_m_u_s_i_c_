@@ -12,7 +12,6 @@ import android.net.Uri
 import android.widget.RemoteViews
 import androidx.media3.common.Player
 import androidx.media3.session.SessionToken
-import androidx.core.content.ContextCompat
 import androidx.media3.session.MediaController as SessionMediaController
 import com.google.common.util.concurrent.MoreExecutors
 import yos.music.player.R
@@ -35,7 +34,7 @@ class MusicWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             ACTION_PREVIOUS, ACTION_PLAY_PAUSE, ACTION_NEXT -> {
-                handlePlaybackAction(context, intent.action!!)
+                handlePlaybackAction(context, intent.action!!, goAsync())
             }
             else -> super.onReceive(context, intent)
         }
@@ -106,11 +105,13 @@ class MusicWidgetProvider : AppWidgetProvider() {
             )
         }
 
-        private fun handlePlaybackAction(context: Context, action: String) {
-            val pendingResult = (context as? android.content.BroadcastReceiver.PendingResult)
-            // AppWidgetProvider's goAsync keeps the receiver alive while Media3 connects.
-            val receiver = MusicWidgetReceiverWork.start(context, action)
-            receiver
+        private fun handlePlaybackAction(
+            context: Context,
+            action: String,
+            pendingResult: android.content.BroadcastReceiver.PendingResult
+        ) {
+            // goAsync keeps the receiver alive while Media3 connects to the session.
+            MusicWidgetReceiverWork.start(context, action, pendingResult)
         }
 
         private fun loadArtwork(context: Context, uri: Uri): Bitmap? {
@@ -129,7 +130,11 @@ class MusicWidgetProvider : AppWidgetProvider() {
 
 /** Kept separate so the asynchronous Media3 connection is easy to test. */
 private object MusicWidgetReceiverWork {
-    fun start(context: Context, action: String) {
+    fun start(
+        context: Context,
+        action: String,
+        pendingResult: android.content.BroadcastReceiver.PendingResult
+    ) {
         val token = SessionToken(
             context.applicationContext,
             ComponentName(context, YosPlaybackService::class.java)
@@ -147,9 +152,11 @@ private object MusicWidgetReceiverWork {
                     "yos.music.player.widget.NEXT" -> controller.seekToNextMediaItem()
                 }
                 MusicWidgetProvider.refresh(context, controller)
-                controller.release()
             }.onFailure {
+                // The widget remains usable if the session is temporarily unavailable.
+            }.also {
                 SessionMediaController.releaseFuture(future)
+                pendingResult.finish()
             }
         }, MoreExecutors.directExecutor())
     }
