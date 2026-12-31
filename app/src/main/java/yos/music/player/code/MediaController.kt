@@ -1791,6 +1791,19 @@ class YosPlaybackService : MediaSessionService() {
                     ) {
                         saveDataWithDelay()
                     }
+
+                    if (events.containsAny(
+                            Player.EVENT_IS_PLAYING_CHANGED,
+                            Player.EVENT_MEDIA_ITEM_TRANSITION,
+                            Player.EVENT_MEDIA_METADATA_CHANGED,
+                            Player.EVENT_PLAYBACK_STATE_CHANGED
+                        )
+                    ) {
+                        yos.music.player.code.widgets.MusicWidgetProvider.refresh(
+                            this@YosPlaybackService,
+                            player
+                        )
+                    }
                 }
 
             }
@@ -1888,6 +1901,7 @@ class YosPlaybackService : MediaSessionService() {
         this.setMediaNotificationProvider(notificationProvider)
 
         setCustomButtons(forwardingPlayer)
+        yos.music.player.code.widgets.MusicWidgetProvider.refresh(this, forwardingPlayer)
 
         onServiceRunning()
     }
