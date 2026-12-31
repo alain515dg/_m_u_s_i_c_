@@ -24,6 +24,7 @@ import yos.music.player.MainActivity
 import yos.music.player.R
 import yos.music.player.code.YosPlaybackService
 import yos.music.player.data.libraries.MusicLibrary
+import java.util.concurrent.Executors
 
 private const val ACTION_PREVIOUS = "yos.music.player.widget.PREVIOUS"
 private const val ACTION_PLAY_PAUSE = "yos.music.player.widget.PLAY_PAUSE"
@@ -35,6 +36,8 @@ private const val ART_SIZE = 192
  * existing Media3 session; the widget never creates or owns a second player.
  */
 object MusicWidget {
+
+    private val renderExecutor = Executors.newSingleThreadExecutor()
 
     private data class Content(
         val title: String?,
@@ -72,10 +75,14 @@ object MusicWidget {
         } else {
             lastPlayed()
         }
-        render(context.applicationContext, content)
+        val app = context.applicationContext
+        renderExecutor.execute { runCatching { render(app, content) } }
     }
 
-    fun showIdle(context: Context) = render(context.applicationContext, lastPlayed())
+    fun showIdle(context: Context) {
+        val app = context.applicationContext
+        renderExecutor.execute { runCatching { render(app, lastPlayed()) } }
+    }
 
     private fun lastPlayed(): Content {
         val song = runCatching { MusicLibrary.loadPlayStatus().music }.getOrNull()
