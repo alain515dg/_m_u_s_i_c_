@@ -8,6 +8,11 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.BitmapShader
+import android.graphics.Shader
 import android.net.Uri
 import android.widget.RemoteViews
 import androidx.media3.common.Player
@@ -134,9 +139,20 @@ class MusicWidgetProvider : AppWidgetProvider() {
                 context.contentResolver.openInputStream(uri)?.use { input ->
                     val source = BitmapFactory.decodeStream(input) ?: return null
                     val size = (64 * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
-                    Bitmap.createScaledBitmap(source, size, size, true).also {
-                        if (it !== source) source.recycle()
+                    val scaled = Bitmap.createScaledBitmap(source, size, size, true)
+                    if (scaled !== source) source.recycle()
+                    val rounded = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        shader = BitmapShader(scaled, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
                     }
+                    Canvas(rounded).drawRoundRect(
+                        RectF(0f, 0f, size.toFloat(), size.toFloat()),
+                        12 * context.resources.displayMetrics.density,
+                        12 * context.resources.displayMetrics.density,
+                        paint
+                    )
+                    scaled.recycle()
+                    rounded
                 }
             }.getOrNull()
         }
