@@ -153,8 +153,8 @@ object MusicWidget {
             source, (source.width - side) / 2, (source.height - side) / 2, side, side,
         )
         val scaled = Bitmap.createScaledBitmap(square, ART_SIZE, ART_SIZE, true)
-        if (square !== source) square.recycle()
-        if (scaled !== square) source.recycle()
+        if (square !== source) source.recycle()
+        if (scaled !== square) square.recycle()
 
         val output = Bitmap.createBitmap(ART_SIZE, ART_SIZE, Bitmap.Config.ARGB_8888)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -173,27 +173,29 @@ class MusicWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         MusicWidget.showIdle(context)
         val pending = goAsync()
-        connect(context) { controller ->
-            try {
-                MusicWidget.update(context, controller)
-            } finally {
-                SessionMediaController.releaseFuture(controller)
-                pending.finish()
-            }
-        }
+        connect(context, action = { controller ->
+            MusicWidget.update(context, controller)
+            pending.finish()
+        }, onFailure = { pending.finish() })
     }
 
     companion object {
         internal fun connect(
             context: Context,
             action: (SessionMediaController) -> Unit,
+            onFailure: () -> Unit,
         ) {
             val app = context.applicationContext
             val token = SessionToken(app, ComponentName(app, YosPlaybackService::class.java))
             val future = SessionMediaController.Builder(app, token).buildAsync()
             future.addListener({
-                runCatching { action(future.get()) }
-                    .onFailure { SessionMediaController.releaseFuture(future) }
+                try {
+                    action(future.get())
+                } catch (_: Exception) {
+                    onFailure()
+                } finally {
+                    SessionMediaController.releaseFuture(future)
+                }
             }, MoreExecutors.directExecutor())
         }
     }
@@ -202,21 +204,17 @@ class MusicWidgetProvider : AppWidgetProvider() {
 class WidgetControlReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val pending = goAsync()
-        MusicWidgetProvider.connect(context) { controller ->
-            try {
-                when (intent.action) {
-                    ACTION_PREVIOUS -> controller.seekToPreviousMediaItem()
-                    ACTION_PLAY_PAUSE -> {
-                        if (controller.isPlaying || controller.playWhenReady) controller.pause()
-                        else controller.play()
-                    }
-                    ACTION_NEXT -> controller.seekToNextMediaItem()
+        MusicWidgetProvider.connect(context, action = { controller ->
+            when (intent.action) {
+                ACTION_PREVIOUS -> controller.seekToPreviousMediaItem()
+                ACTION_PLAY_PAUSE -> {
+                    if (controller.isPlaying || controller.playWhenReady) controller.pause()
+                    else controller.play()
                 }
-                MusicWidget.update(context, controller)
-            } finally {
-                SessionMediaController.releaseFuture(controller)
-                pending.finish()
+                ACTION_NEXT -> controller.seekToNextMediaItem()
             }
-        }
+            MusicWidget.update(context, controller)
+            pending.finish()
+        }, onFailure = { pending.finish() })
     }
 }
