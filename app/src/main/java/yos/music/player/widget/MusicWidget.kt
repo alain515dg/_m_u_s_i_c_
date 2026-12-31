@@ -11,49 +11,42 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import android.net.Uri
 import android.widget.RemoteViews
 import androidx.media3.common.Player
-import androidx.media3.session.MediaController as SessionMediaController
-import androidx.media3.session.SessionToken
-import com.google.common.util.concurrent.MoreExecutors
 import yos.music.player.MainActivity
 import yos.music.player.R
-import yos.music.player.code.YosPlaybackService
+import yos.music.player.code.MediaController
 import yos.music.player.data.libraries.MusicLibrary
 import java.util.concurrent.Executors
 
-private const val ACTION_PREVIOUS = "yos.music.player.widget.PREVIOUS"
 private const val ACTION_PLAY_PAUSE = "yos.music.player.widget.PLAY_PAUSE"
-private const val ACTION_NEXT = "yos.music.player.widget.NEXT"
-private const val ART_SIZE = 192
+private const val ART_SIZE = 256
+private val IDLE_COLOR = Color.rgb(0xE6, 0x1E, 0x45)
 
-/**
- * RemoteViews-based home-screen widget. Playback commands are sent to the app's
- * existing Media3 session; the widget never creates or owns a second player.
- */
 object MusicWidget {
-
-    private val renderExecutor = Executors.newSingleThreadExecutor()
+    // One thread, so renders reach the launcher in order.
+    private val executor = Executors.newSingleThreadExecutor()
 
     private data class Content(
         val title: String?,
         val artist: String?,
         val art: Uri?,
         val playing: Boolean,
+        // Without a loaded player the button opens the app.
+        val live: Boolean,
     )
 
-    /** Called by the service's Player.Listener on the player application thread. */
     fun listener(context: Context) = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             if (events.containsAny(
                     Player.EVENT_TIMELINE_CHANGED,
                     Player.EVENT_MEDIA_ITEM_TRANSITION,
                     Player.EVENT_MEDIA_METADATA_CHANGED,
-                    Player.EVENT_IS_PLAYING_CHANGED,
                     Player.EVENT_PLAY_WHEN_READY_CHANGED,
                     Player.EVENT_PLAYBACK_STATE_CHANGED,
                 )
@@ -63,63 +56,71 @@ object MusicWidget {
         }
     }
 
-    fun update(context: Context, player: Player?) {
+    /** Call on the player's thread. */
+    fun update(context: Context, player: Player?, done: () -> Unit = {}) {
         val item = player?.currentMediaItem
-        val content = if (item != null) {
+        val content = if (player != null && item != null) {
             Content(
                 title = item.mediaMetadata.title?.toString(),
                 artist = item.mediaMetadata.artist?.toString(),
                 art = item.mediaMetadata.artworkUri,
-                playing = player.isPlaying,
+                playing = player.playWhenReady && player.playbackState != Player.STATE_ENDED,
+                live = true,
             )
         } else {
-            lastPlayed()
+            null
         }
-        val app = context.applicationContext
-        renderExecutor.execute { runCatching { render(app, content) } }
+        post(context, content, done)
     }
 
-    fun showIdle(context: Context) {
+    fun showIdle(context: Context) = post(context, null) {}
+
+    private fun post(context: Context, content: Content?, done: () -> Unit) {
         val app = context.applicationContext
-        renderExecutor.execute { runCatching { render(app, lastPlayed()) } }
+        executor.execute {
+            // A widget failure must never take playback down with it.
+            runCatching { render(app, content ?: lastPlayed()) }
+            done()
+        }
     }
 
     private fun lastPlayed(): Content {
         val song = runCatching { MusicLibrary.loadPlayStatus().music }.getOrNull()
-        return Content(
-            title = song?.title?.toString(),
-            artist = song?.artists?.toString(),
-            art = song?.thumb,
-            playing = false,
-        )
+        return Content(song?.title?.toString(), song?.artists?.toString(), song?.thumb, false, false)
     }
 
     private fun render(context: Context, content: Content) {
-        val manager = AppWidgetManager.getInstance(context)
+        val manager = AppWidgetManager.getInstance(context) ?: return
         val ids = manager.getAppWidgetIds(ComponentName(context, MusicWidgetProvider::class.java))
         if (ids.isEmpty()) return
 
         val views = RemoteViews(context.packageName, R.layout.widget_music)
         views.setTextViewText(
             R.id.widget_title,
-            content.title?.takeIf(String::isNotBlank)
+            content.title?.takeIf { it.isNotBlank() }
                 ?: context.getString(R.string.widget_not_playing),
         )
         views.setTextViewText(
             R.id.widget_artist,
-            content.artist?.takeIf(String::isNotBlank)
+            content.artist?.takeIf { it.isNotBlank() }
                 ?: context.getString(R.string.widget_unknown_artist),
         )
+
         val art = content.art?.let { loadArt(context, it) }
         if (art != null) {
             views.setImageViewBitmap(R.id.widget_cover, art)
         } else {
             views.setImageViewResource(R.id.widget_cover, R.drawable.ic_widget_note)
         }
+        views.setInt(R.id.widget_bg, "setColorFilter", art?.let { tint(it) } ?: IDLE_COLOR)
+
+        views.setImageViewResource(
+            R.id.widget_play_icon,
+            if (content.playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
+        )
         views.setTextViewText(
-            R.id.widget_play,
-            if (content.playing) context.getString(R.string.widget_pause)
-            else context.getString(R.string.widget_play),
+            R.id.widget_play_label,
+            context.getString(if (content.playing) R.string.widget_pause else R.string.widget_play),
         )
 
         val openApp = PendingIntent.getActivity(
@@ -128,20 +129,43 @@ object MusicWidget {
             Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val playPause = PendingIntent.getBroadcast(
+            context,
+            2,
+            Intent(context, WidgetControlReceiver::class.java).setAction(ACTION_PLAY_PAUSE),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         views.setOnClickPendingIntent(R.id.widget_root, openApp)
-        views.setOnClickPendingIntent(R.id.widget_previous, control(context, ACTION_PREVIOUS, 1))
-        views.setOnClickPendingIntent(R.id.widget_play, control(context, ACTION_PLAY_PAUSE, 2))
-        views.setOnClickPendingIntent(R.id.widget_next, control(context, ACTION_NEXT, 3))
+        views.setOnClickPendingIntent(R.id.widget_play_area, if (content.live) playPause else openApp)
         ids.forEach { manager.updateAppWidget(it, views) }
     }
 
-    private fun control(context: Context, action: String, requestCode: Int) = PendingIntent.getBroadcast(
-        context,
-        requestCode,
-        Intent(context, WidgetControlReceiver::class.java).setAction(action),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    )
+    // Average artwork colour, darkened so that white text stays readable.
+    private fun tint(art: Bitmap): Int {
+        val small = Bitmap.createScaledBitmap(art, 8, 8, true)
+        var red = 0
+        var green = 0
+        var blue = 0
+        var count = 0
+        for (x in 0 until 8) {
+            for (y in 0 until 8) {
+                val pixel = small.getPixel(x, y)
+                if (Color.alpha(pixel) < 128) continue
+                red += Color.red(pixel)
+                green += Color.green(pixel)
+                blue += Color.blue(pixel)
+                count++
+            }
+        }
+        if (count == 0) return IDLE_COLOR
+        val hsv = FloatArray(3)
+        Color.RGBToHSV(red / count, green / count, blue / count, hsv)
+        hsv[1] = minOf(hsv[1] * 1.2f, 0.75f)
+        hsv[2] = hsv[2].coerceIn(0.18f, 0.38f)
+        return Color.HSVToColor(hsv)
+    }
 
+    // Small and rounded: a RemoteViews bitmap has a size limit and cannot be clipped before API 31.
     private fun loadArt(context: Context, uri: Uri): Bitmap? = runCatching {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -160,68 +184,39 @@ object MusicWidget {
             source, (source.width - side) / 2, (source.height - side) / 2, side, side,
         )
         val scaled = Bitmap.createScaledBitmap(square, ART_SIZE, ART_SIZE, true)
-        if (square !== source) source.recycle()
-        if (scaled !== square) square.recycle()
-
         val output = Bitmap.createBitmap(ART_SIZE, ART_SIZE, Bitmap.Config.ARGB_8888)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = BitmapShader(scaled, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
         }
-        val radius = ART_SIZE * 0.1f
+        val radius = ART_SIZE * 0.08f
         Canvas(output).drawRoundRect(
             RectF(0f, 0f, ART_SIZE.toFloat(), ART_SIZE.toFloat()), radius, radius, paint,
         )
-        scaled.recycle()
         output
     }.getOrNull()
 }
 
 class MusicWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        MusicWidget.showIdle(context)
         val pending = goAsync()
-        connect(context, action = { controller ->
-            MusicWidget.update(context, controller)
-            pending.finish()
-        }, onFailure = { pending.finish() })
-    }
-
-    companion object {
-        internal fun connect(
-            context: Context,
-            action: (SessionMediaController) -> Unit,
-            onFailure: () -> Unit,
-        ) {
-            val app = context.applicationContext
-            val token = SessionToken(app, ComponentName(app, YosPlaybackService::class.java))
-            val future = SessionMediaController.Builder(app, token).buildAsync()
-            future.addListener({
-                try {
-                    action(future.get())
-                } catch (_: Exception) {
-                    onFailure()
-                } finally {
-                    SessionMediaController.releaseFuture(future)
-                }
-            }, MoreExecutors.directExecutor())
-        }
+        MusicWidget.update(context, MediaController.mediaSession?.player) { pending.finish() }
     }
 }
 
 class WidgetControlReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val pending = goAsync()
-        MusicWidgetProvider.connect(context, action = { controller ->
-            when (intent.action) {
-                ACTION_PREVIOUS -> controller.seekToPreviousMediaItem()
-                ACTION_PLAY_PAUSE -> {
-                    if (controller.isPlaying || controller.playWhenReady) controller.pause()
-                    else controller.play()
-                }
-                ACTION_NEXT -> controller.seekToNextMediaItem()
-            }
-            MusicWidget.update(context, controller)
-            pending.finish()
-        }, onFailure = { pending.finish() })
+        if (intent.action != ACTION_PLAY_PAUSE) return
+        val player = MediaController.mediaSession?.player
+        if (player == null || player.mediaItemCount == 0) {
+            // The process was restarted: redraw so the next tap opens the app.
+            MusicWidget.showIdle(context)
+            return
+        }
+        if (player.playWhenReady && player.playbackState != Player.STATE_ENDED) {
+            player.pause()
+        } else {
+            if (player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition()
+            player.play()
+        }
     }
 }
