@@ -1889,7 +1889,7 @@ class YosPlaybackService : MediaSessionService() {
 
         setCustomButtons(forwardingPlayer)
         forwardingPlayer.addListener(
-            yos.music.player.widget.MusicWidget.listener(applicationContext, forwardingPlayer)
+            yos.music.player.widget.MusicWidget.listener(applicationContext)
         )
 
         onServiceRunning()
