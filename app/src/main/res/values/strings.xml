@@ -310,4 +310,14 @@
     <string name="page_library_pinned_albums">Pinned</string>
     <string name="page_library_recently_added">Recently Added</string>
     <string name="now_playing_audio_output">Audio output</string>
+    <string name="widget_description">Music playback controls</string>
+    <string name="widget_album_art">Album artwork</string>
+    <string name="widget_music_icon">Music</string>
+    <string name="widget_nothing_playing">Nothing playing</string>
+    <string name="widget_unknown_artist">Unknown artist</string>
+    <string name="widget_previous">Previous track</string>
+    <string name="widget_play_pause">Play or pause</string>
+    <string name="widget_next">Next track</string>
+    <string name="widget_play">▶ Play</string>
+    <string name="widget_pause">Ⅱ Pause</string>
 </resources>
