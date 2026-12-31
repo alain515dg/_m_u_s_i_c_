@@ -28,7 +28,22 @@ class MusicWidgetProvider : AppWidgetProvider() {
         manager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
-        updateWidgets(context, appWidgetIds, null)
+        val pendingResult = goAsync()
+        val token = SessionToken(
+            context.applicationContext,
+            ComponentName(context, YosPlaybackService::class.java)
+        )
+        val future = SessionMediaController.Builder(context.applicationContext, token).buildAsync()
+        future.addListener({
+            try {
+                updateWidgets(context, appWidgetIds, future.get())
+            } catch (_: Exception) {
+                updateWidgets(context, appWidgetIds, null)
+            } finally {
+                SessionMediaController.releaseFuture(future)
+                pendingResult.finish()
+            }
+        }, MoreExecutors.directExecutor())
     }
 
     override fun onReceive(context: Context, intent: Intent) {
