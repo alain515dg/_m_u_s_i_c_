@@ -35,6 +35,18 @@ jobs:
           mkdir -p ~/.gradle
           echo "org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8" >> ~/.gradle/gradle.properties
 
+      # Without the secret the build falls back to a throwaway key.
+      - name: Restore test signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode --ignore-garbage > "$RUNNER_TEMP/test.keystore"
+            echo "DEBUG_KEYSTORE=$RUNNER_TEMP/test.keystore" >> "$GITHUB_ENV"
+          else
+            echo "::warning::DEBUG_KEYSTORE_B64 is not set; this APK cannot update a previous one"
+          fi
+
       - name: Unit tests
         run: ./gradlew testDebugUnitTest
 
