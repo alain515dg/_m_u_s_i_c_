@@ -218,7 +218,7 @@ object MediaController {
         val handler = Handler(Looper.getMainLooper())
         val lyricAPI by lazy { API() }
         var lastLyric = listOf<Pair<Float, String>>()
-        val base64 = Tools.drawableToBase64(getDrawable(R.drawable.flamingo_icon_notification)!!)
+        val base64 = Tools.drawableToBase64(getDrawable(R.drawable.ic_notification_note)!!)
         var statusBarLyricEnabled: Boolean
         var hooked = false
 
@@ -1883,7 +1883,7 @@ class YosPlaybackService : MediaSessionService() {
                 .setChannelId(channelID)
                 .build()
 
-        notificationProvider.setSmallIcon(R.drawable.flamingo_icon_notification)
+        notificationProvider.setSmallIcon(R.drawable.ic_notification_note)
 
         this.setMediaNotificationProvider(notificationProvider)
 
