@@ -1888,6 +1888,9 @@ class YosPlaybackService : MediaSessionService() {
         this.setMediaNotificationProvider(notificationProvider)
 
         setCustomButtons(forwardingPlayer)
+        forwardingPlayer.addListener(
+            yos.music.player.widget.MusicWidget.listener(applicationContext)
+        )
 
         onServiceRunning()
     }
@@ -1915,6 +1918,7 @@ class YosPlaybackService : MediaSessionService() {
             release()
             mediaSession = null
         }
+        yos.music.player.widget.MusicWidget.showIdle(applicationContext)
         super.onDestroy()
     }
 
