@@ -123,8 +123,14 @@ fun AnimatedAlbumCoverPlayback(
 
     // The next track on the same album keeps the running video while the lookup reruns. The
     // lookup almost always finds the same source, so the video plays on instead of restarting.
+    var shownAlbum by remember(*resetKeys) { mutableStateOf<String?>(null) }
+
     LaunchedEffect(currentMusic?.uri, *resetKeys, playbackRetryCount)
     {
+        // A video of another album must not stay over the new cover while its own is looked up.
+        val album = currentMusic?.album?.toString()
+        if (album == null || album != shownAlbum) animatedArtwork = null
+        shownAlbum = album
         animatedArtwork = if (!isActive || currentMusic == null)
         {
             null

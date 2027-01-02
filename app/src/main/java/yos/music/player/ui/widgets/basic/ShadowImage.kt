@@ -47,6 +47,21 @@ private fun memoryCacheKeyFor(url: Any?, quality: ImageQuality): String = when (
     ImageQuality.RAW -> "$url#raw"
 }
 
+// The square cover is never wider than the short side of the screen.
+private fun largeCoverSize(context: android.content.Context): Int =
+    context.resources.displayMetrics.let { minOf(it.widthPixels, it.heightPixels) }
+
+/** Prefetches exactly the variant the large cover asks for: same key, size and scale. */
+fun largeCoverRequest(context: android.content.Context, url: Any): ImageRequest =
+    ImageRequest.Builder(context)
+        .data(url)
+        .memoryCacheKey(memoryCacheKeyFor(url, ImageQuality.RAW))
+        .size(largeCoverSize(context))
+        .scale(coil.size.Scale.FILL)
+        .precision(Precision.INEXACT)
+        .allowHardware(true)
+        .build()
+
 @Composable
 fun ShadowImage(
     dataLambda: () -> Any?,
@@ -130,8 +145,8 @@ fun ShadowImageWithCache(
                         this.precision(Precision.INEXACT)
                     }
                 } else {
-                    this.precision(Precision.EXACT)
-                    this.size(coil.size.Size.ORIGINAL)
+                    this.precision(Precision.INEXACT)
+                    this.size(largeCoverSize(context))
                 }
             }
             .build()
