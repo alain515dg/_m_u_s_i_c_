@@ -2450,7 +2450,7 @@ private fun NowPlayingOverflowHeader(
                             append(artistName)
                             pop()
                             if (index < targetArtistNames.lastIndex) {
-                                append("、")
+                                append(", ")
                             }
                         }
                     }
