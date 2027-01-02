@@ -208,5 +208,5 @@ private fun String.splitArtists(delimiters: List<String>): List<String> {
 }
 
 fun List<String>.toArtistsString(): String {
-    return this.joinToString("、")
+    return this.joinToString(", ")
 }
