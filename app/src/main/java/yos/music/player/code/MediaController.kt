@@ -48,7 +48,6 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
-import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -987,35 +986,6 @@ object MediaController {
         }
     }
 
-    fun onCase(mediaItem: YosMediaItem) {
-        CoroutineScope(Dispatchers.IO).launch {
-            refresh(mediaItem)
-        }
-    }
-
-    private var refreshJob: CompletableJob? = null
-
-    private fun refresh(music: YosMediaItem) {
-        refreshJob?.cancel()
-        refreshJob = Job()
-
-        val scope = CoroutineScope(Dispatchers.IO + refreshJob!!)
-
-        scope.launch {
-            musicPlaying.value = music
-        }
-
-        scope.launch {
-            // val bitmap: MutableState<String?> = MediaViewModelObject.bitmap
-            // bitmap.value = music.thumb
-            MediaViewModelObject.bitmap.value = music.thumb
-        }
-
-        scope.launch {
-            MainViewModelObject.syncLyricIndex.intValue = -1
-        }
-    }
-
     private fun List<YosMediaItem>.moved(fromIndex: Int, toIndex: Int): List<YosMediaItem> {
         return toMutableList().also {
             val movedMusic = it.removeAt(fromIndex)
@@ -1178,6 +1148,8 @@ class YosPlaybackService : MediaSessionService() {
                 .precision(Precision.INEXACT)
                 .build()
         )
+        // The large cover has its own cache entry; warm it too so a skip shows it sharp at once.
+        imageLoader.enqueue(yos.music.player.ui.widgets.basic.largeCoverRequest(this, artwork))
         val uri = artwork as? android.net.Uri
         if (uri != null) {
             serviceScope.launch(Dispatchers.Default) {
@@ -1751,9 +1723,6 @@ class YosPlaybackService : MediaSessionService() {
                     mediaItem?.let {
                         yos.music.player.code.MediaController.syncQueueStateFromController(
                             player,
-                            it.toYosMediaItem()
-                        )
-                        yos.music.player.code.MediaController.onCase(
                             it.toYosMediaItem()
                         )
                     }

@@ -1017,8 +1017,10 @@ private fun NowPlayingTitleRow(
         targetState = music(),
         transitionSpec = {
             // No clipping, so the overflow button keeps its full touch area.
-            fadeIn() togetherWith fadeOut() using SizeTransform(clip = false)
-        }, modifier = Modifier.padding(horizontal = 32.dp)
+            fadeIn(tween(150)) togetherWith fadeOut(tween(90)) using SizeTransform(clip = false)
+        }, modifier = Modifier.padding(horizontal = 32.dp),
+        // Animate when the song changes, not when the same song is published again.
+        contentKey = { it?.uri }
     ) {
         Row(
             Modifier
