@@ -1,5 +1,6 @@
 package yos.music.player.widget
 
+import yos.music.player.data.libraries.artistsName
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
