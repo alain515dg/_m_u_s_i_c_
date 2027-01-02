@@ -23,7 +23,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import yos.music.player.data.libraries.SettingsLibrary
 import yos.music.player.data.libraries.YosMediaItem
-import yos.music.player.data.libraries.artistsName
+import yos.music.player.data.libraries.artistsList
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
