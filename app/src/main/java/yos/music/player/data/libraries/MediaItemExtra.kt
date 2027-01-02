@@ -185,7 +185,7 @@ fun String.toMultipleArtists(): List<String> {
     return result
 }
 
-private fun String.splitArtists(delimiters: List<String>): List<String> {
+internal fun String.splitArtists(delimiters: List<String>): List<String> {
     var protectedArtistsText = this
     val protectedArtistMap = mutableMapOf<String, String>()
 
@@ -208,5 +208,5 @@ private fun String.splitArtists(delimiters: List<String>): List<String> {
 }
 
 fun List<String>.toArtistsString(): String {
-    return this.joinToString("、")
+    return this.joinToString(", ")
 }

@@ -1,5 +1,6 @@
 package yos.music.player.widget
 
+import yos.music.player.data.libraries.artistsName
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -64,7 +65,7 @@ object MusicWidget {
         val content = if (player != null && item != null) {
             Content(
                 title = item.mediaMetadata.title?.toString(),
-                artist = item.mediaMetadata.artist?.toString(),
+                artist = item.artistsName,
                 art = item.mediaMetadata.artworkUri,
                 playing = player.playWhenReady && player.playbackState != Player.STATE_ENDED,
                 live = true,

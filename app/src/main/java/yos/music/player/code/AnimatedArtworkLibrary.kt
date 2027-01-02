@@ -23,7 +23,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import yos.music.player.data.libraries.SettingsLibrary
 import yos.music.player.data.libraries.YosMediaItem
-import yos.music.player.data.libraries.artistsName
+import yos.music.player.data.libraries.artistsList
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -439,7 +439,7 @@ object AnimatedArtworkLibrary
     private fun resolveArtistKey(music: YosMediaItem): String
     {
         return music.albumArtists?.trim()?.takeIf { it.isNotEmpty() }
-            ?: music.artistsName?.trim().orEmpty()
+            ?: music.artistsList?.joinToString("、")?.trim().orEmpty()
     }
 
     private fun localArtworkCandidates(music: YosMediaItem, albumName: String): LocalArtworkCandidates
@@ -748,7 +748,7 @@ object AnimatedArtworkLibrary
     private fun buildSearchUrl(music: YosMediaItem, albumName: String): String?
     {
         val artistName = music.albumArtists?.trim()?.takeIf { it.isNotEmpty() }
-            ?: music.artistsName?.trim()?.takeIf { it.isNotEmpty() }
+            ?: music.artistsList?.joinToString("、")?.trim()?.takeIf { it.isNotEmpty() }
             ?: return null
 
         val queryParameters = mutableListOf(

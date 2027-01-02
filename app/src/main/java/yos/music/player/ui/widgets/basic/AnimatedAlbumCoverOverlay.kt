@@ -48,7 +48,7 @@ import yos.music.player.code.AnimatedArtworkLibrary
 import yos.music.player.code.AnimatedArtworkSource
 import yos.music.player.data.libraries.SettingsLibrary
 import yos.music.player.data.libraries.YosMediaItem
-import yos.music.player.data.libraries.artistsName
+import yos.music.player.data.libraries.artistsList
 import kotlin.math.roundToInt
 
 /**
@@ -109,7 +109,7 @@ fun AnimatedAlbumCoverPlayback(
     val animatedAlbumCoverQuality = SettingsLibrary.AnimatedAlbumCoverQuality
     val streamOnly = SettingsLibrary.AnimatedAlbumCoverCacheLimitMb <= 0
     val artistKey = currentMusic?.albumArtists?.trim()?.takeIf { it.isNotEmpty() }
-        ?: currentMusic?.artistsName?.trim()
+        ?: currentMusic?.artistsList?.joinToString("、")?.trim()
     // A change to any of these makes the running video wrong, so it stops at once.
     val resetKeys = arrayOf(
         currentMusic?.album, artistKey, isActive, allowTall,
