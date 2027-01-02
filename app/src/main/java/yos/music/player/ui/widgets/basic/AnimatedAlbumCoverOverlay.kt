@@ -109,7 +109,7 @@ fun AnimatedAlbumCoverPlayback(
     val animatedAlbumCoverQuality = SettingsLibrary.AnimatedAlbumCoverQuality
     val streamOnly = SettingsLibrary.AnimatedAlbumCoverCacheLimitMb <= 0
     val artistKey = currentMusic?.albumArtists?.trim()?.takeIf { it.isNotEmpty() }
-        ?: currentMusic?.artistsName?.trim()
+        ?: currentMusic?.artistsList?.joinToString("、")?.trim()
     // A change to any of these makes the running video wrong, so it stops at once.
     val resetKeys = arrayOf(
         currentMusic?.album, artistKey, isActive, allowTall,
