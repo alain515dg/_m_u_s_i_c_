@@ -48,7 +48,7 @@ import yos.music.player.code.AnimatedArtworkLibrary
 import yos.music.player.code.AnimatedArtworkSource
 import yos.music.player.data.libraries.SettingsLibrary
 import yos.music.player.data.libraries.YosMediaItem
-import yos.music.player.data.libraries.artistsName
+import yos.music.player.data.libraries.artistsList
 import kotlin.math.roundToInt
 
 /**
